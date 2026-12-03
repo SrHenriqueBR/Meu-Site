@@ -46,6 +46,9 @@
 
     /* Contatos oficiais no chat e atalhos sem rolagem horizontal. */
     .yuna-contact-card{align-self:flex-start;max-width:100%;width:100%;padding:12px;background:#14293b;border:1px solid #3c647d;border-radius:12px;display:flex;flex-direction:column;gap:7px;flex-shrink:0}.yuna-contact-card strong{font-size:12px;color:#eaf2ff;margin-bottom:3px}.yuna-contact-card a{display:block;min-height:40px;padding:9px 10px;border:1px solid #456984;border-radius:8px;background:#1a3549;font-size:12px;color:#bfe4ff;line-height:1.5;overflow-wrap:anywhere}.yuna-contact-card a:first-of-type{background:#173d30;border-color:#418a66;color:#a2f1c9}.yuna-contact-card a:hover{border-color:#98c9f8;background:#244761}.yuna-contact-card a:focus-visible{outline:2px solid #a5caff;outline-offset:2px}.yuna-suggestions{flex-wrap:wrap;overflow-x:hidden;padding:7px 12px;gap:5px}.yuna-suggestions button{white-space:normal;min-height:30px;font-size:11px;padding:5px 8px}.yuna-log{overflow-x:hidden}
+
+    /* Yuna.ai: indicador de digitação acessível e animação suave */
+    .yuna-typing{display:flex;align-items:center;gap:10px;padding:11px 14px;min-height:42px;animation:yuna-enter .18s ease-out}.yuna-typing-dots{display:inline-flex;align-items:center;gap:5px;flex-shrink:0;height:16px}.yuna-typing-dots>span{width:6px;height:6px;border-radius:50%;background:#a5caff;animation:yuna-typing-pulse 1.15s ease-in-out infinite}.yuna-typing-dots>span:nth-child(2){animation-delay:.15s}.yuna-typing-dots>span:nth-child(3){animation-delay:.3s}.yuna-typing-label{font-size:11px;color:#b8cce8;font-style:italic}.yuna-form button:disabled,.yuna-suggestions button:disabled{opacity:.55;cursor:default}.yuna-suggestions button:disabled:hover{background:#15263d}@keyframes yuna-typing-pulse{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}@media(prefers-reduced-motion:reduce){.yuna-typing,.yuna-typing-dots>span{animation:none!important}}
   </style>
 </head>
 <body>
@@ -248,7 +251,7 @@
       <p class="yuna-note">Assistente automatizada. Não envie dados sensíveis. Atendimento humano disponível.</p>
     </section>
   </aside>
-  <script src="yuna.js?v=787ca07ce82e" defer></script>
+  <script src="yuna.js?v=879d4d9de4d0" defer></script>
 </body>
 </html>
 
