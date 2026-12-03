@@ -22,7 +22,7 @@ function describe(id){
  const p=plans[id];return p.name+' — R$ '+p.price+' de desenvolvimento + R$ '+p.monthly+'/mês. '+p.detail+' Entrada de R$ '+p.entry+' e saldo de R$ '+p.balance+' na entrega ou a combinar.';
 }
 function answer(raw){
- const t=normalize(raw); const explicit=choose(t); const previous=state.plan;
+ const t=normalize(raw); const isBudget=/\b(orcamento|ate|tenho|posso pagar|meu limite)\b/.test(t); const explicit=choose(isBudget?t.replace(/(?:orcamento|ate|tenho|posso pagar|meu limite)\s*(?:de\s*)?(?:r\$\s*)?\d{2,5}(?:[.,]\d{1,2})?/g,''):t); const previous=state.plan;
  if(!t)return 'Pode me contar um pouco mais sobre o que você precisa?';
  if(hit(t,/\b(recomecar|reiniciar|novo assunto|limpar conversa)\b/)){state=fresh();return 'Claro! Vamos começar novamente. Você precisa de um site, loja virtual, automação, sistema ou suporte técnico?';}
  if(hit(t,/\b(humano|atendente|vendedor|falar com alguem|contratar|fechar negocio|quero fechar|quero comprar)\b/)&&!hit(t,/\b(chatbot|automacao|site para)\b/)){return 'Posso encaminhar você para nossa equipe. Use o botão Falar com a equipe abaixo; a mensagem será preparada no WhatsApp para você conferir e enviar.';}
@@ -57,12 +57,12 @@ function answer(raw){
  if(hit(t,/\b(comparar|todos os planos|tabela|quais planos|quais os valores|precos dos sites)\b/)||(/^(precos?|valores?|planos?)$/.test(t)))return Object.keys(plans).map(k=>plans[k].name+': R$ '+plans[k].price+' + R$ '+plans[k].monthly+'/mês.').join('\n')+'\nVocê quer apresentar serviços ou vender diretamente no site?';
  if(explicit){state.awaiting=false;state.goal='Desenvolvimento de site';state.last='recommendation';return (previous===explicit?'Esse é o plano: ':'Minha sugestão é o ')+describe(explicit)+' Quer saber sobre pagamento ou conversar com nossa equipe?';}
  if(hit(t,/\b(quanto custa|qual o valor|qual o preco|quanto fica|valor|preco)\b/)&&state.plan)return describe(state.plan);
- if(hit(t,/\b(vender|vendas|produtos|loja|pedidos)\b/)&&!state.plan){
+ if(hit(t,/\b(vender|vendas|produtos|loja|pedidos)\b/)&&!state.plan&&!state.awaiting){
   state.goal='Vendas';state.awaiting=true;return 'Você quer receber compras e pagamentos diretamente pelo site, ou apenas mostrar produtos e receber pedidos pelo WhatsApp? Isso ajuda a escolher entre um catálogo e uma loja virtual.';
  }
- if(state.awaiting&&hit(t,/\b(whatsapp|mostrar|apresentar|catalogo|nao preciso|so contato)\b/)){state.plan='digital';state.awaiting=false;return 'Para apresentar produtos e encaminhar contatos, começaria avaliando o '+describe('digital')+' Se precisar de catálogo mais completo, o Premium pode ser mais adequado.';}
- if(state.awaiting&&hit(t,/\b(sim|diretamente|pagar|comprar|checkout|no site|carrinho)\b/)){state.plan='store';state.awaiting=false;return 'Nesse caso, recomendo o '+describe('store');}
- if(state.segment){state.goal='Site para '+state.segment;state.awaiting=true;return 'Para '+state.segment+', um site com informações claras, botão de WhatsApp e captação de contatos pode ajudar. Você precisa apenas apresentar serviços, receber contatos automaticamente ou vender e receber pagamentos pelo site?';}
+ if(state.awaiting&&hit(t,/\b(whatsapp|mostrar|apresentar|divulgar|catalogo|nao preciso|so contato)\b/)){const id=state.goal==='Vendas'||hit(t,/\b(catalogo|produtos)\b/)?'premium':'essential';state.plan=id;state.awaiting=false;return 'Para apresentar informações e encaminhar contatos, minha sugestão é o '+describe(id)+' Se quiser chatbot e automação, podemos comparar com o plano Digital.';}
+ if(state.awaiting&&hit(t,/\b(diretamente|pagar|comprar|checkout|no site|carrinho)\b/)){state.plan='store';state.awaiting=false;return 'Nesse caso, recomendo o '+describe('store');}
+ if(sector){state.goal='Site para '+state.segment;state.awaiting=true;return 'Para '+state.segment+', um site com informações claras, botão de WhatsApp e captação de contatos pode ajudar. Você precisa apenas apresentar serviços, receber contatos automaticamente ou vender e receber pagamentos pelo site?';}
  if(state.budget!==null){const b=state.budget;if(b<150)return 'Nosso desenvolvimento começa em R$ 150,00, com entrada de R$ 75,00. Podemos conversar sobre condições de pagamento.';const id=b<249.99?'essential':b<499.99?'digital':b<999.99?'premium':'store';state.plan=id;return 'Dentro desse orçamento, podemos avaliar o '+describe(id)+' A escolha depende do que você precisa que o site faça.';}
  if(hit(t,/\b(site|pagina|empresa|negocio|servicos|recomenda|indicacao|qual melhor|preciso de ajuda)\b/)){state.awaiting=true;return 'Posso te orientar! Você quer um site para apresentar sua empresa, um site com atendimento automatizado, um site empresarial mais completo ou uma loja virtual para vender online?';}
  if(hit(t,/\b(sim|quero|pode|ok|certo|beleza)\b/)&&t.length<30)return state.plan?'Ótimo! Você prefere tirar dúvidas sobre entrada, mensalidade ou falar com nossa equipe para contratar o '+plans[state.plan].name+'?':'Ótimo! Me conte qual é seu objetivo: divulgar serviços, receber contatos ou vender online?';
