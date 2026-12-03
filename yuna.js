@@ -86,12 +86,41 @@ function showContacts(){
  const items=[['WhatsApp: (34) 99241-3197',handoff.href],['E-mail: '+CONTACT_EMAIL,'mailto:'+CONTACT_EMAIL],['Instagram: @orvysiontech',CONTACT_INSTAGRAM]];
  items.forEach(([label,url])=>{const a=document.createElement('a');a.textContent=label;a.href=url;if(!url.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}card.append(a);});log.append(card);log.scrollTop=log.scrollHeight;
 }
-function submit(value){const raw=value.trim().slice(0,500);if(!raw)return;bubble(raw,true);bubble(answer(raw));updateHandoff();if(['contact','visit','fallback'].includes(state.last))showContacts();input.value='';}
+// A short, length-sensitive pause makes the exchange easier to follow.
+let pendingTimer=null, typingNode=null, busy=false;
+const sendButton=form.querySelector('button[type="submit"]');
+const shortcuts=Array.from(root.querySelectorAll('[data-yuna-query]'));
+function setBusy(value){
+ busy=value;sendButton.disabled=value;shortcuts.forEach(button=>button.disabled=value);
+}
+function stopTyping(){
+ if(pendingTimer!==null){window.clearTimeout(pendingTimer);pendingTimer=null;}
+ if(typingNode){typingNode.remove();typingNode=null;}
+ setBusy(false);
+}
+function showTyping(){
+ const indicator=document.createElement('div');indicator.className='yuna-bubble yuna-agent yuna-typing';
+ indicator.setAttribute('role','status');
+ const dots=document.createElement('span');dots.className='yuna-typing-dots';dots.setAttribute('aria-hidden','true');
+ for(let i=0;i<3;i++)dots.append(document.createElement('span'));
+ const label=document.createElement('span');label.className='yuna-typing-label';label.textContent='Yuna.ai está digitando...';
+ indicator.append(dots,label);log.append(indicator);typingNode=indicator;log.scrollTop=log.scrollHeight;
+}
+function responseDelay(message){return Math.min(3800,Math.max(1000,650+message.length*6+Math.random()*350));}
+function submit(value){
+ const raw=value.trim().slice(0,500);if(!raw||busy)return;
+ bubble(raw,true);input.value='';setBusy(true);
+ const reply=answer(raw);const needsContacts=['contact','visit','fallback'].includes(state.last);
+ showTyping();
+ pendingTimer=window.setTimeout(()=>{
+  stopTyping();bubble(reply);updateHandoff();if(needsContacts)showContacts();
+ },responseDelay(reply));
+}
 function setOpen(open,focus=true){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('yuna-open',open);if(focus)(open?input:toggle).focus();if(open)log.scrollTop=log.scrollHeight;}
 toggle.addEventListener('click',()=>setOpen(panel.hidden));close.addEventListener('click',()=>setOpen(false));
 form.addEventListener('submit',e=>{e.preventDefault();submit(input.value);});
 root.querySelectorAll('[data-yuna-query]').forEach(b=>b.addEventListener('click',()=>submit(b.dataset.yunaQuery)));
-reset.addEventListener('click',()=>{state=fresh();log.replaceChildren();bubble('Olá! Sou a Yuna.ai, assistente virtual da Orvysion. Me conte o que você precisa e vou ajudar a escolher a melhor solução.');updateHandoff();input.focus();});
+reset.addEventListener('click',()=>{stopTyping();input.value='';state=fresh();log.replaceChildren();bubble('Olá! Sou a Yuna.ai, assistente virtual da Orvysion. Me conte o que você precisa e vou ajudar a escolher a melhor solução.');updateHandoff();input.focus();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)setOpen(false);});
 bubble('Olá! Sou a Yuna.ai, assistente virtual da Orvysion. Me conte o que você precisa e vou ajudar a escolher a melhor solução.');
 updateHandoff();
