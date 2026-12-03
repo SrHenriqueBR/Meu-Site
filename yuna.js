@@ -10,6 +10,9 @@ const plans = {
 };
 const fresh = () => ({plan:null,goal:null,segment:null,budget:null,awaiting:false,last:null});
 let state=fresh();
+const CONTACT_EMAIL='orvysionstore@gmail.com';
+const CONTACT_INSTAGRAM='https://www.instagram.com/orvysiontech/';
+function contactReply(message,kind='contact'){state.last=kind;state.awaiting=false;return message;}
 const hit=(t,r)=>r.test(t);
 const choose=t=> {
  if(hit(t,/\b(999|1000|e commerce|ecommerce|loja virtual|carrinho|checkout|vender online|vender pela internet|vendas online|receber pedidos|comprar pelo site|vender produtos|comprar online|pagamento no site|loja online)\b/))return 'store';
@@ -22,10 +25,16 @@ function describe(id){
  const p=plans[id];return p.name+' — R$ '+p.price+' de desenvolvimento + R$ '+p.monthly+'/mês. '+p.detail+' Entrada de R$ '+p.entry+' e saldo de R$ '+p.balance+' na entrega ou a combinar.';
 }
 function answer(raw){
+ state.last=null;
  const t=normalize(raw); const isBudget=/\b(orcamento|ate|tenho|posso pagar|meu limite)\b/.test(t); const explicit=choose(isBudget?t.replace(/(?:orcamento|ate|tenho|posso pagar|meu limite)\s*(?:de\s*)?(?:r\$\s*)?\d{2,5}(?:[.,]\d{1,2})?/g,''):t); const previous=state.plan;
  if(!t)return 'Pode me contar um pouco mais sobre o que você precisa?';
  if(hit(t,/\b(recomecar|reiniciar|novo assunto|limpar conversa)\b/)){state=fresh();return 'Claro! Vamos começar novamente. Você precisa de um site, loja virtual, automação, sistema ou suporte técnico?';}
- if(hit(t,/\b(humano|atendente|vendedor|falar com alguem|contratar|fechar negocio|quero fechar|quero comprar)\b/)&&!hit(t,/\b(chatbot|automacao|site para)\b/)){return 'Posso encaminhar você para nossa equipe. Use o botão Falar com a equipe abaixo; a mensagem será preparada no WhatsApp para você conferir e enviar.';}
+ if(hit(t,/\b(agendar|agendamento|marcar|visita|visitar|reuniao|presencial|atendimento presencial|ir ate|ir ai)\b/)&&!hit(t,/\b(debito|cartao|pagamento presencial|visitas ao site)\b/)){
+  return contactReply('Claro! Nossa equipe pode verificar a disponibilidade de uma visita ou reunião. Entre em contato pelos canais abaixo e informe o serviço desejado, a cidade e o melhor dia ou horário para você. O agendamento será confirmado pela equipe.','visit');
+ }
+ if(hit(t,/\b(equipe|time comercial|setor comercial|humano|atendente|vendedor|falar com alguem|falar com voces|conversar com voces|encaminhar|transferir|contato|telefone|numero de voces|instagram|e mail|email|whats ?app|wpp|zap|what ?zap|contratar|fechar negocio|quero fechar|quero comprar)\b/)&&(!hit(t,/\b(chatbot|automacao|site para|botao|integracao|integrar|formulario|receber pedidos|receber contatos|pelo whatsapp|via whatsapp|no whatsapp|so whatsapp)\b/)||hit(t,/\b(equipe|atendente|vendedor|encaminhar|transferir|telefone|instagram|email|e mail|falar com|conversar com|contato de voces)\b/))){
+  return contactReply('Claro! Você pode conversar diretamente com nossa equipe pelos canais abaixo. '+(state.plan?'Já deixei seu interesse no plano '+plans[state.plan].name+' preparado para facilitar o atendimento.':'Estamos à disposição para ajudar você.'));
+ }
  if(hit(t,/\b(ia de verdade|inteligencia artificial generativa|voce e uma ia|chatgpt|como voce funciona|quem e voce|quem voce e)\b/))return 'Sou a Yuna.ai, assistente virtual da Orvysion. Nesta versão, uso regras de atendimento e o contexto desta conversa, não uma IA generativa. Posso explicar planos e recomendar serviços, e a equipe humana ajuda nas dúvidas específicas.';
  if(hit(t,/\b(senha|cpf|numero do cartao|codigo de seguranca|cvv|chave api)\b/))return 'Por segurança, não envie senhas, documentos, dados de cartão ou chaves de API neste chat. Para pagamentos, solicite uma cobrança oficial com nossa equipe.';
  if(hit(t,/\b(obrigado|obrigada|valeu|agradeco)\b/)&&t.length<45)return 'Por nada! Se quiser comparar os planos ou falar com a nossa equipe, estou por aqui.';
@@ -66,13 +75,18 @@ function answer(raw){
  if(state.budget!==null){const b=state.budget;if(b<150)return 'Nosso desenvolvimento começa em R$ 150,00, com entrada de R$ 75,00. Podemos conversar sobre condições de pagamento.';const id=b<249.99?'essential':b<499.99?'digital':b<999.99?'premium':'store';state.plan=id;return 'Dentro desse orçamento, podemos avaliar o '+describe(id)+' A escolha depende do que você precisa que o site faça.';}
  if(hit(t,/\b(site|pagina|empresa|negocio|servicos|recomenda|indicacao|qual melhor|preciso de ajuda)\b/)){state.awaiting=true;return 'Posso te orientar! Você quer um site para apresentar sua empresa, um site com atendimento automatizado, um site empresarial mais completo ou uma loja virtual para vender online?';}
  if(hit(t,/\b(sim|quero|pode|ok|certo|beleza)\b/)&&t.length<30)return state.plan?'Ótimo! Você prefere tirar dúvidas sobre entrada, mensalidade ou falar com nossa equipe para contratar o '+plans[state.plan].name+'?':'Ótimo! Me conte qual é seu objetivo: divulgar serviços, receber contatos ou vender online?';
- return 'Ainda não consegui identificar exatamente o que você precisa. Pode me explicar em outras palavras? Posso orientar sobre sites, lojas virtuais, automação, pagamentos e suporte. Se preferir, nossa equipe pode ajudar pelo WhatsApp.';
+ return contactReply('Essa dúvida precisa de uma orientação mais específica. Nossa equipe pode ajudar você diretamente pelos canais abaixo. Se preferir continuar aqui, também posso orientar sobre os planos e pagamentos.','fallback');
 }
 const root=document.querySelector('#yuna-widget');if(!root)return;
 const toggle=root.querySelector('#yuna-toggle'),panel=root.querySelector('#yuna-panel'),close=root.querySelector('#yuna-close'),log=root.querySelector('#yuna-log'),form=root.querySelector('#yuna-form'),input=root.querySelector('#yuna-input'),handoff=root.querySelector('#yuna-handoff'),reset=root.querySelector('#yuna-reset');
 function bubble(message,user=false){const d=document.createElement('div');d.className='yuna-bubble '+(user?'yuna-user':'yuna-agent');d.textContent=message;log.append(d);log.scrollTop=log.scrollHeight;}
-function updateHandoff(){const lines=['Olá, Orvysion! Conversei com a Yuna.ai e gostaria de atendimento.'];if(state.plan)lines.push('Plano de interesse: '+plans[state.plan].name+' — R$ '+plans[state.plan].price+' + R$ '+plans[state.plan].monthly+'/mês.');if(state.goal)lines.push('Objetivo: '+state.goal);if(state.segment)lines.push('Segmento: '+state.segment);handoff.href='https://wa.me/5534992413197?text='+encodeURIComponent(lines.join('\n'));}
-function submit(value){const raw=value.trim().slice(0,500);if(!raw)return;bubble(raw,true);bubble(answer(raw));updateHandoff();input.value='';}
+function updateHandoff(){const lines=['Olá, Orvysion! Conversei com a Yuna.ai e gostaria de atendimento.'];if(state.plan)lines.push('Plano de interesse: '+plans[state.plan].name+' — R$ '+plans[state.plan].price+' + R$ '+plans[state.plan].monthly+'/mês.');if(state.goal)lines.push('Objetivo: '+state.goal);if(state.segment)lines.push('Segmento: '+state.segment);if(state.last==='visit')lines.push('Gostaria de verificar a disponibilidade de uma visita presencial ou reunião.');handoff.href='https://wa.me/5534992413197?text='+encodeURIComponent(lines.join('\n'));}
+function showContacts(){
+ const card=document.createElement('div');card.className='yuna-contact-card';const title=document.createElement('strong');title.textContent='Canais oficiais da Orvysion';card.append(title);
+ const items=[['WhatsApp: (34) 99241-3197',handoff.href],['E-mail: '+CONTACT_EMAIL,'mailto:'+CONTACT_EMAIL],['Instagram: @orvysiontech',CONTACT_INSTAGRAM]];
+ items.forEach(([label,url])=>{const a=document.createElement('a');a.textContent=label;a.href=url;if(!url.startsWith('mailto:')){a.target='_blank';a.rel='noopener noreferrer';}card.append(a);});log.append(card);log.scrollTop=log.scrollHeight;
+}
+function submit(value){const raw=value.trim().slice(0,500);if(!raw)return;bubble(raw,true);bubble(answer(raw));updateHandoff();if(['contact','visit','fallback'].includes(state.last))showContacts();input.value='';}
 function setOpen(open,focus=true){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));root.classList.toggle('yuna-open',open);if(focus)(open?input:toggle).focus();if(open)log.scrollTop=log.scrollHeight;}
 toggle.addEventListener('click',()=>setOpen(panel.hidden));close.addEventListener('click',()=>setOpen(false));
 form.addEventListener('submit',e=>{e.preventDefault();submit(input.value);});
