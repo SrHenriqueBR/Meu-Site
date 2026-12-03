@@ -37,31 +37,31 @@ function answer(raw){
  if(sector)state.segment=sector[1];
  if(hit(t,/\b(pagamento|pix|boleto|cartao|credito|debito|parcelar|parcelado|parcelamento|bandeiras|picpay)\b/)&&!hit(t,/\b(pagamento no site|integrar pagamento|integracao de pagamento|checkout)\b/)){
   state.last='payment';
-  return (state.plan?'No '+plans[state.plan].name+', a entrada é R$ '+plans[state.plan].entry+' e o saldo é R$ '+plans[state.plan].balance+'. ':'')+'As cobranças são feitas via PicPay Empresas: Pix, crédito à vista ou parcelado conforme condições, boleto, saldo PicPay e pré-pago conforme disponibilidade. Débito presencial sob consulta. A equipe confirma taxas e parcelas antes da contratação.';
+  return (state.plan?'No plano '+plans[state.plan].name+', a entrada é R$ '+plans[state.plan].entry+' e o saldo é R$ '+plans[state.plan].balance+'. ':'')+'As cobranças são feitas via PicPay Empresas: Pix, crédito à vista ou parcelado conforme condições, boleto, saldo PicPay e pré-pago conforme disponibilidade. Débito presencial sob consulta. A equipe confirma taxas e parcelas antes da contratação.';
  }
  if(hit(t,/\b(entrada|sinal|restante|saldo|quanto para comecar)\b/)){
   state.last='entry';
-  return state.plan?'Para iniciar o '+plans[state.plan].name+', o sinal é R$ '+plans[state.plan].entry+'. O restante, R$ '+plans[state.plan].balance+', pode ser pago na entrega ou conforme acordo prévio.':'As entradas são: Essencial R$ 75,00; Digital R$ 100,00; Premium R$ 200,00; Loja Virtual R$ 400,00. Qual plano você tem em mente?';
+  return state.plan?'Para iniciar o plano '+plans[state.plan].name+', o sinal é R$ '+plans[state.plan].entry+'. O restante, R$ '+plans[state.plan].balance+', pode ser pago na entrega ou conforme acordo prévio.':'As entradas são: Essencial R$ 75,00; Digital R$ 100,00; Premium R$ 200,00; Loja Virtual R$ 400,00. Qual plano você tem em mente?';
  }
  if(hit(t,/\b(mensal|mensalidade|hospedagem|manutencao do site|dominio|backup|ssl|suporte mensal|recorrente)\b/)){
   state.last='monthly';
-  return (state.plan?'O '+plans[state.plan].name+' tem mensalidade de R$ '+plans[state.plan].monthly+'. ':'Essencial e Digital custam R$ 49,99/mês; Premium e Loja Virtual, R$ 79,99/mês. ')+'Inclui hospedagem, SSL, manutenção, backups, segurança, suporte e pequenos ajustes dentro do escopo. A mensalidade começa após a publicação. Domínio, APIs pagas, consumo de IA e novas funcionalidades são negociados separadamente.';
+  return (state.plan?'O plano '+plans[state.plan].name+' tem mensalidade de R$ '+plans[state.plan].monthly+'. ':'Essencial e Digital custam R$ 49,99/mês; Premium e Loja Virtual, R$ 79,99/mês. ')+'Inclui hospedagem, SSL, manutenção, backups, segurança, suporte e pequenos ajustes dentro do escopo. A mensalidade começa após a publicação. Domínio, APIs pagas, consumo de IA e novas funcionalidades são negociados separadamente.';
  }
  if(hit(t,/\b(prazo|demora|dias|quanto tempo|entrega)\b/)&&!explicit)return 'O prazo depende das funcionalidades, do conteúdo que você enviar e da disponibilidade da equipe. Antes da contratação, confirmamos escopo, preço e prazo. Posso ajudar você a escolher o plano primeiro?';
- if(hit(t,/\b(formatacao|formatar|notebook|computador|ssd|memoria ram|placa de video|pc gamer|montar pc|impressora|upgrade|conserto|manutencao de pc)\b/)){
+ if(hit(t,/\b(formatacao|formatar|notebook|computador|ssd|memoria ram|placa de video|pc gamer|montar (?:um )?pc|montagem de pc|impressora|upgrade|conserto|manutencao de pc)\b/)){
   state.goal='Suporte de informática';state.plan=null;return 'Também trabalhamos com montagem, diagnóstico, manutenção e upgrades de computadores. Qual é o modelo do equipamento e o problema que você está enfrentando? Não envie senhas. A equipe pode avaliar o orçamento pelo WhatsApp.';
  }
  if(hit(t,/\b(sistema|dashboard|software|licenca|erp|crm|aplicativo|integracao personalizada)\b/)&&!explicit){
   state.goal='Sistema ou integração sob medida';state.plan=null;return 'Podemos avaliar um sistema ou integração sob medida. Você quer gerenciar estoque, clientes, atendimentos ou automatizar uma tarefa? Esses projetos precisam de orçamento personalizado.';
  }
  if(hit(t,/\b(comparar|todos os planos|tabela|quais planos|quais os valores|precos dos sites)\b/)||(/^(precos?|valores?|planos?)$/.test(t)))return Object.keys(plans).map(k=>plans[k].name+': R$ '+plans[k].price+' + R$ '+plans[k].monthly+'/mês.').join('\n')+'\nVocê quer apresentar serviços ou vender diretamente no site?';
- if(explicit){state.awaiting=false;state.goal='Desenvolvimento de site';state.last='recommendation';return (previous===explicit?'Esse é o plano: ':'Minha sugestão é o ')+describe(explicit)+' Quer saber sobre pagamento ou conversar com nossa equipe?';}
+ if(explicit){state.awaiting=false;state.goal='Desenvolvimento de site';state.last='recommendation';return (previous===explicit?'Esse é o plano: ':'Minha sugestão é: ')+describe(explicit)+' Quer saber sobre pagamento ou conversar com nossa equipe?';}
  if(hit(t,/\b(quanto custa|qual o valor|qual o preco|quanto fica|valor|preco)\b/)&&state.plan)return describe(state.plan);
  if(hit(t,/\b(vender|vendas|produtos|loja|pedidos)\b/)&&!state.plan&&!state.awaiting){
   state.goal='Vendas';state.awaiting=true;return 'Você quer receber compras e pagamentos diretamente pelo site, ou apenas mostrar produtos e receber pedidos pelo WhatsApp? Isso ajuda a escolher entre um catálogo e uma loja virtual.';
  }
- if(state.awaiting&&hit(t,/\b(whatsapp|mostrar|apresentar|divulgar|catalogo|nao preciso|so contato)\b/)){const id=state.goal==='Vendas'||hit(t,/\b(catalogo|produtos)\b/)?'premium':'essential';state.plan=id;state.awaiting=false;return 'Para apresentar informações e encaminhar contatos, minha sugestão é o '+describe(id)+' Se quiser chatbot e automação, podemos comparar com o plano Digital.';}
- if(state.awaiting&&hit(t,/\b(diretamente|pagar|comprar|checkout|no site|carrinho)\b/)){state.plan='store';state.awaiting=false;return 'Nesse caso, recomendo o '+describe('store');}
+ if(state.awaiting&&hit(t,/\b(whatsapp|mostrar|apresentar|divulgar|catalogo|nao preciso|so contato)\b/)){const id=state.goal==='Vendas'||hit(t,/\b(catalogo|produtos)\b/)?'premium':'essential';state.plan=id;state.awaiting=false;return 'Para apresentar informações e encaminhar contatos, minha sugestão é: '+describe(id)+' Se quiser chatbot e automação, podemos comparar com o plano Digital.';}
+ if(state.awaiting&&hit(t,/\b(diretamente|pagar|comprar|checkout|no site|carrinho)\b/)){state.plan='store';state.awaiting=false;return 'Nesse caso, recomendo: '+describe('store');}
  if(sector){state.goal='Site para '+state.segment;state.awaiting=true;return 'Para '+state.segment+', um site com informações claras, botão de WhatsApp e captação de contatos pode ajudar. Você precisa apenas apresentar serviços, receber contatos automaticamente ou vender e receber pagamentos pelo site?';}
  if(state.budget!==null){const b=state.budget;if(b<150)return 'Nosso desenvolvimento começa em R$ 150,00, com entrada de R$ 75,00. Podemos conversar sobre condições de pagamento.';const id=b<249.99?'essential':b<499.99?'digital':b<999.99?'premium':'store';state.plan=id;return 'Dentro desse orçamento, podemos avaliar o '+describe(id)+' A escolha depende do que você precisa que o site faça.';}
  if(hit(t,/\b(site|pagina|empresa|negocio|servicos|recomenda|indicacao|qual melhor|preciso de ajuda)\b/)){state.awaiting=true;return 'Posso te orientar! Você quer um site para apresentar sua empresa, um site com atendimento automatizado, um site empresarial mais completo ou uma loja virtual para vender online?';}
