@@ -96,10 +96,26 @@ const osmCategories={
 };
 const ufs=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 let discoveryResults=[],discoveryAbort=null,discoverySeq=0,lastDiscovery=0;
-function buildDiscoveryQuery(city,uf,segment,limit){
- if(!/^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u.test(city)||!ufs.includes(uf)||![20,40,60].includes(limit))throw Error('Informe um município e UF válidos.');
+const municipalityCache=new Map();
+function cityKey(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');}
+async function resolveMunicipality(city,uf,signal){
+ if(!/^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u.test(city)||!ufs.includes(uf))throw Error('Informe um município e UF válidos.');
+ let list=municipalityCache.get(uf);
+ if(!list){
+  const response=await fetch('https://servicodados.ibge.gov.br/api/v1/localidades/estados/'+uf+'/municipios',{signal,referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('IBGE: HTTP '+response.status);
+  list=await response.json();if(!Array.isArray(list))throw Error('IBGE: resposta inválida.');
+  municipalityCache.set(uf,list);
+ }
+ const m=list.find(x=>cityKey(x.nome)===cityKey(city));
+ if(!m)throw Error('Município não encontrado no IBGE para '+uf+'. Confira o nome e o estado.');
+ if(!/^\d{7}$/.test(String(m.id)))throw Error('Código municipal inválido.');
+ return {name:m.nome,id:String(m.id)};
+}
+function buildDiscoveryQuery(city,uf,segment,limit,code){
+ if(!/^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u.test(city)||!ufs.includes(uf)||![20,40,60].includes(limit)||!/^\d{7}$/.test(code))throw Error('Informe um município e UF válidos.');
  const filters=osmCategories[segment]||['["shop"]','["craft"]','["office"]','["amenity"~"^(restaurant|clinic|doctors|dentist|veterinary)$"]'];
- return '[out:json][timeout:30];area["ISO3166-2"="BR-'+uf+'"]["boundary"="administrative"]->.state;rel(area.state)["boundary"="administrative"]["admin_level"="8"]["name"='+JSON.stringify(city)+'];map_to_area->.city;('+filters.map(x=>'nwr(area.city)'+x+'["name"];').join('')+');out tags '+limit+';';
+ return '[out:json][timeout:20];area["boundary"="administrative"]["admin_level"="8"]["IBGE:GEOCODIGO"="'+code+'"]->.city;('+filters.map(x=>'nwr(area.city)'+x+'["name"];').join('')+');out tags '+limit+';';
 }
 function safeWeb(raw){try{const u=new URL(raw);if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)return u.href;}catch{}return '';}
 function socialUrl(u){try{return /(^|\.)(instagram\.com|facebook\.com|fb\.com|wa\.me|whatsapp\.com|linktr\.ee|tiktok\.com)(\.br)?$/i.test(new URL(u).hostname);}catch{return false;}}
@@ -131,12 +147,26 @@ function renderDiscovery(){
 }
 $('filter-web').addEventListener('input',renderDiscovery);
 $('discovery-search').addEventListener('click',async()=>{
- if(!data||discoveryAbort)return;const city=field('discovery-city')||field('filter-city').replace(/\s*[-/]\s*[A-Z]{2}$/,'').trim(),uf=field('discovery-uf'),segment=field('filter-segment'),limit=Number(field('discovery-limit'));
- if(Date.now()-lastDiscovery<5000){$('discovery-status').textContent='Aguarde alguns segundos antes de consultar outra cidade.';return;}
- let query;try{query=buildDiscoveryQuery(city,uf,segment,limit);}catch(e){$('discovery-status').textContent=e.message;return;}
- lastDiscovery=Date.now();const seq=++discoverySeq,ctrl=new AbortController();discoveryAbort=ctrl;$('discovery-search').disabled=true;$('discovery-status').textContent='Consultando estabelecimentos em '+city+' - '+uf+'...';discoveryResults=[];renderDiscovery();const timeout=setTimeout(()=>ctrl.abort(),40000);
- try{const response=await fetch('https://overpass.private.coffee/api/interpreter',{method:'POST',body:new URLSearchParams({data:query}),signal:ctrl.signal,referrerPolicy:'strict-origin-when-cross-origin'});if(!response.ok)throw Error('HTTP '+response.status);const result=await response.json();if(seq!==discoverySeq||!data)return;if(result.remark)throw Error('Consulta incompleta');discoveryResults=projectDiscovery(result.elements,city,uf,segment);renderDiscovery();$('discovery-status').textContent=discoveryResults.length?'Consulta concluída. Confira os registros antes de cadastrar.':'Nenhum estabelecimento retornado. Confira a grafia do município, UF e segmento.';
- }catch(e){if(seq===discoverySeq&&data)$('discovery-status').textContent='A consulta não foi concluída. A fonte externa pode estar temporariamente indisponível; tente novamente ou use a pesquisa no Google Maps.';}finally{clearTimeout(timeout);if(seq===discoverySeq){discoveryAbort=null;$('discovery-search').disabled=false;}}
+ if(!data||discoveryAbort)return;
+ const city=field('discovery-city')||field('filter-city').replace(/\s*[-/]\s*[A-Z]{2}$/i,'').trim(),uf=field('discovery-uf'),segment=field('filter-segment'),limit=Number(field('discovery-limit'));
+ if(Date.now()-lastDiscovery<30000){$('discovery-status').textContent='Aguarde 30 segundos entre consultas à fonte pública.';return;}
+ if(!city){$('discovery-status').textContent='Informe o município.';return;}
+ lastDiscovery=Date.now();const seq=++discoverySeq,ctrl=new AbortController();discoveryAbort=ctrl;$('discovery-search').disabled=true;$('discovery-status').textContent='Validando município no IBGE...';discoveryResults=[];renderDiscovery();const timeout=setTimeout(()=>ctrl.abort(),45000);
+ try{
+  const municipality=await resolveMunicipality(city,uf,ctrl.signal);if(seq!==discoverySeq||!data)return;
+  $('discovery-city').value=municipality.name;
+  $('discovery-status').textContent='Consultando '+municipality.name+' - '+uf+' (IBGE '+municipality.id+')...';
+  const query=buildDiscoveryQuery(municipality.name,uf,segment,limit,municipality.id);
+  const endpoint='https://overpass.private.coffee/api/interpreter?data='+encodeURIComponent(query);
+  const response=await fetch(endpoint,{signal:ctrl.signal,referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('Overpass: HTTP '+response.status+(response.status===429?' — limite de consultas. Aguarde antes de repetir.':''));
+  const result=await response.json();if(seq!==discoverySeq||!data)return;
+  if(result.remark)throw Error('Overpass: consulta incompleta ou tempo limite atingido.');
+  if(!Array.isArray(result.elements))throw Error('Overpass: resposta inválida.');
+  discoveryResults=projectDiscovery(result.elements,municipality.name,uf,segment);renderDiscovery();
+  $('discovery-status').textContent=discoveryResults.length?'Consulta concluída. Confira os registros antes de cadastrar.':'A consulta retornou zero registros. O segmento ou o limite municipal pode não estar mapeado na fonte; isso não significa que não existam empresas.';
+ }catch(e){if(seq===discoverySeq&&data){const msg=e.name==='AbortError'?'Tempo limite de conexão (45 s).':e instanceof TypeError?'Falha de rede ou bloqueio CORS; consulte o console (F12).':String(e.message||'Erro desconhecido').slice(0,200);$('discovery-status').textContent=msg+' Se persistir, utilize a pesquisa externa no Google Maps.';}}
+ finally{clearTimeout(timeout);if(seq===discoverySeq){discoveryAbort=null;$('discovery-search').disabled=false;}}
 });
 
 function stats(d){return {clients:d.clients.length,production:d.sites.filter(s=>s.status==='Em desenvolvimento').length,live:d.sites.filter(s=>s.status==='Publicado').length,monthly:d.sites.filter(s=>s.status==='Publicado').reduce((a,s)=>a+s.monthly,0),paid:d.sites.reduce((a,s)=>a+s.paid,0),consent:d.clients.filter(eligible).length};}
